@@ -1,5 +1,18 @@
 rootProject.name = "compose-webview-multiplatform"
 
+// Expose local credentials as Gradle project properties as early as possible.
+val localProperties = java.util.Properties()
+val localPropertiesFile = file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use { localProperties.load(it) }
+    listOf("mavenCentralUsername", "mavenCentralPassword").forEach { key ->
+        val value = localProperties.getProperty(key)
+        if (!value.isNullOrBlank() && System.getProperty("org.gradle.project.$key").isNullOrBlank()) {
+            System.setProperty("org.gradle.project.$key", value)
+        }
+    }
+}
+
 pluginManagement {
     repositories {
         google()

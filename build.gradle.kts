@@ -13,6 +13,16 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+// Load local.properties into project properties
+val localProperties = java.util.Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+    localProperties.forEach { (key, value) ->
+        extra.set(key as String, value)
+    }
+}
+
 subprojects {
     apply(plugin = "org.jlleitschuh.gradle.ktlint") // Version should be inherited from parent
 
