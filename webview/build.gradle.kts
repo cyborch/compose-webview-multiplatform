@@ -3,7 +3,7 @@
 import org.jetbrains.dokka.gradle.DokkaTask
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
-import java.net.URL
+import java.net.URI
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -13,7 +13,15 @@ plugins {
     alias(libs.plugins.dokka)
     alias(libs.plugins.maven.publish)
     alias(libs.plugins.kotlin.serialization)
+    id("signing")
 }
+
+val signingKey = findProperty("signing.key") as String?
+val signingPassword = findProperty("signing.password") as String?
+val signingKeyFile = rootProject.file("key.gpg")
+val signingKeyFromFile = if (signingKey.isNullOrBlank() && signingKeyFile.exists()) signingKeyFile.readText() else null
+val resolvedSigningKey = signingKey?.takeIf { it.isNotBlank() } ?: signingKeyFromFile
+val hasSigningCredentials = signingKey != null && signingPassword != null
 
 kotlin {
 //    explicitApi = ExplicitApiMode.Strict
@@ -115,9 +123,50 @@ fun org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget.setUpiOSObserver()
     }
 }
 
+tasks.register("printSigningProps") {
+    doLast {
+        println("signing.keyId: ${findProperty("signing.keyId")}")
+        println("signing.password is present: ${findProperty("signing.password") != null}")
+        println("signing.key is present: ${findProperty("signing.key") != null}")
+    }
+}
+
 mavenPublishing {
-    publishToMavenCentral(true)
+    publishToMavenCentral(automaticRelease = false)
     signAllPublications()
+
+    pom {
+        name.set("Compose WebView Multiplatform")
+        description.set("WebView for JetBrains Compose Multiplatform")
+        inceptionYear.set("2023")
+        url.set("https://github.com/cyborch/compose-webview-multiplatform")
+        licenses {
+            license {
+                name.set("The Apache Software License, Version 2.0")
+                url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("cyborch")
+                name.set("Anders Borch")
+                url.set("https://github.com/cyborch/")
+            }
+        }
+        scm {
+            url.set("https://github.com/cyborch/compose-webview-multiplatform")
+            connection.set("scm:git:git://github.com/cyborch/compose-webview-multiplatform.git")
+            developerConnection.set("scm:git:ssh://git@github.com/cyborch/compose-webview-multiplatform.git")
+        }
+    }
+}
+
+signing {
+    isRequired = !resolvedSigningKey.isNullOrBlank() && !signingPassword.isNullOrBlank()
+    if (!resolvedSigningKey.isNullOrBlank() && !signingPassword.isNullOrBlank()) {
+        useInMemoryPgpKeys(resolvedSigningKey, signingPassword)
+    }
 }
 
 tasks.withType<DokkaTask>().configureEach {
@@ -127,9 +176,9 @@ tasks.withType<DokkaTask>().configureEach {
         configureEach {
             // 添加外部文档链接
             externalDocumentationLink {
-                url.set(URL("https://developer.android.com/reference/kotlin/"))
+                url.set(URI.create("https://developer.android.com/reference/kotlin/").toURL())
                 // 指向本地 package-list 文件
-                packageListUrl.set(URL("file://$projectDir/docs/android-kotlin-package-list"))
+                packageListUrl.set(URI.create("file://$projectDir/docs/android-kotlin-package-list").toURL())
             }
         }
     }
